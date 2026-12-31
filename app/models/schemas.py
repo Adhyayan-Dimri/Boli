@@ -86,4 +86,3 @@ class HealthStatus(BaseModel):
     environment: str
     knowledge_base_docs: int
     providers: dict[str, str]
-    whatsapp_configured: bool

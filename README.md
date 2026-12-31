@@ -94,7 +94,6 @@ Boli/
 ├── tests/                      # Automated pytest suite
 ├── Dockerfile
 ├── docker-compose.yml
-├── render.yaml
 └── start.sh
 ```
 

@@ -19,8 +19,6 @@ def _make_test_client(tmp_path: Path) -> TestClient:
         gemini_api_key="",
         openrouter_api_key="",
         hf_api_token="",
-        whatsapp_verify_token="test-verify-token",
-        whatsapp_app_secret="",
         database_path=str(tmp_path / "test_boli.db"),
         knowledge_base_path=str(kb_path),
     )
@@ -95,34 +93,6 @@ def test_voice_upload_pipeline(tmp_path: Path):
         assert body["providers_used"]["stt"] == "mock"
         assert body["providers_used"]["tts"] == "mock"
         assert body["reply_text"]
-
-
-def test_whatsapp_webhook_verification_and_post(tmp_path: Path):
-    with _make_test_client(tmp_path) as client:
-        ok = client.get(
-            "/webhook",
-            params={
-                "hub.mode": "subscribe",
-                "hub.verify_token": "test-verify-token",
-                "hub.challenge": "challenge-1234",
-            },
-        )
-        assert ok.status_code == 200
-        assert ok.text == "challenge-1234"
-
-        bad = client.get(
-            "/webhook",
-            params={
-                "hub.mode": "subscribe",
-                "hub.verify_token": "wrong-token",
-                "hub.challenge": "challenge-1234",
-            },
-        )
-        assert bad.status_code == 403
-
-        post = client.post("/webhook", json={"object": "whatsapp_business_account", "entry": []})
-        assert post.status_code == 200
-        assert post.json()["status"] == "accepted"
 
 
 def test_account_sessions_and_temporary_chat_isolation(tmp_path: Path):

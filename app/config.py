@@ -50,14 +50,6 @@ class Settings(BaseSettings):
     edge_tts_voice: str = "hi-IN-SwaraNeural"
     edge_tts_rate: str = "-5%"
 
-    # WhatsApp Cloud API
-    whatsapp_verify_token: str = "boli-uttarakhand-verify"
-    whatsapp_access_token: str = ""
-    whatsapp_phone_number_id: str = ""
-    whatsapp_app_secret: str = ""
-    whatsapp_graph_version: str = "v21.0"
-    whatsapp_send_audio_reply: bool = True
-
     # Storage & RAG
     database_path: str = "./data/boli.db"
     knowledge_base_path: str = "./data/knowledge_base.json"

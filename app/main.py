@@ -1,24 +1,17 @@
-"""FastAPI application for BOLI – Uttarakhand AI Voice Assistant & WhatsApp Cloud Webhook."""
+"""FastAPI application for BOLI – Uttarakhand AI Voice & Chat Assistant."""
 
-import hmac
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings, get_settings
 from app.models.schemas import AssistantReply, DialectCode, HealthStatus, LoginRequest, TextChatRequest
 from app.services.assistant import BoliAssistant
-from app.services.whatsapp import (
-    IncomingWhatsAppMessage,
-    WhatsAppClient,
-    extract_incoming_messages,
-    verify_webhook_signature,
-)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -36,23 +29,20 @@ def create_app(settings_override: Optional[Settings] = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         assistant = BoliAssistant(settings=settings)
-        wa_client = WhatsAppClient(settings=settings)
         app.state.settings = settings
         app.state.assistant = assistant
-        app.state.whatsapp = wa_client
         logger.info(
-            "BOLI started | KB docs=%d | Providers=%s | WhatsApp configured=%s",
+            "BOLI started | KB docs=%d | Providers=%s",
             len(assistant.kb.documents),
             assistant.active_providers(),
-            wa_client.is_configured,
         )
         yield
 
     app = FastAPI(
         title="BOLI – Uttarakhand AI Voice Assistant",
         description=(
-            "Multilingual AI WhatsApp voice assistant for Garhwali, Kumaoni, and Hindi "
-            "built with FastAPI, free open-weight AI models, and Meta WhatsApp Cloud API."
+            "Multilingual AI voice & chat assistant for Garhwali, Kumaoni, and Hindi "
+            "built with FastAPI and open-weight AI models."
         ),
         version="0.1.0",
         lifespan=lifespan,
@@ -71,7 +61,6 @@ def create_app(settings_override: Optional[Settings] = None) -> FastAPI:
     @app.get("/health", response_model=HealthStatus)
     async def health(request: Request) -> HealthStatus:
         assistant: BoliAssistant = request.app.state.assistant
-        wa_client: WhatsAppClient = request.app.state.whatsapp
         cfg: Settings = request.app.state.settings
         return HealthStatus(
             status="ok",
@@ -79,12 +68,11 @@ def create_app(settings_override: Optional[Settings] = None) -> FastAPI:
             environment=cfg.app_env,
             knowledge_base_docs=len(assistant.kb.documents),
             providers=assistant.active_providers(),
-            whatsapp_configured=wa_client.is_configured,
         )
 
     @app.get("/api/topics")
     async def list_topics(request: Request) -> dict[str, Any]:
-        """Expose curated Uttarakhand knowledge categories & sample prompts for the UI."""
+        """Expose curated Uttarakhand knowledge categories & sample prompts."""
         assistant: BoliAssistant = request.app.state.assistant
         items = [
             {
@@ -189,7 +177,7 @@ def create_app(settings_override: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/api/audio/{audio_id}")
     async def get_generated_audio(audio_id: str, request: Request) -> FileResponse:
-        """Serve generated TTS audio files for the web playground."""
+        """Serve generated TTS audio files for the web UI."""
         assistant: BoliAssistant = request.app.state.assistant
         path = assistant.get_audio_file(audio_id)
         if not path:
@@ -204,117 +192,7 @@ def create_app(settings_override: Optional[Settings] = None) -> FastAPI:
         assistant.memory.set_preferred_dialect(user_id, None)
         return {"status": "cleared", "user_id": user_id}
 
-    # --- Meta WhatsApp Cloud API Webhook ---
-
-    @app.get("/webhook")
-    async def whatsapp_verify(
-        request: Request,
-        hub_mode: Optional[str] = Query(None, alias="hub.mode"),
-        hub_verify_token: Optional[str] = Query(None, alias="hub.verify_token"),
-        hub_challenge: Optional[str] = Query(None, alias="hub.challenge"),
-    ) -> Response:
-        """Handle Meta WhatsApp Cloud API webhook verification challenge."""
-        cfg: Settings = request.app.state.settings
-        if (
-            hub_mode == "subscribe"
-            and hub_verify_token
-            and hmac.compare_digest(hub_verify_token, cfg.whatsapp_verify_token)
-            and hub_challenge is not None
-        ):
-            return PlainTextResponse(content=hub_challenge, status_code=200)
-        raise HTTPException(status_code=403, detail="Webhook verification failed.")
-
-    @app.post("/webhook")
-    async def whatsapp_incoming(
-        request: Request,
-        background_tasks: BackgroundTasks,
-        x_hub_signature_256: Optional[str] = Header(None, alias="X-Hub-Signature-256"),
-    ) -> JSONResponse:
-        """Receive WhatsApp Cloud API events and process messages asynchronously."""
-        cfg: Settings = request.app.state.settings
-        raw_body = await request.body()
-
-        if not verify_webhook_signature(raw_body, x_hub_signature_256, cfg.whatsapp_app_secret):
-            raise HTTPException(status_code=403, detail="Invalid X-Hub-Signature-256.")
-
-        try:
-            payload = await request.json()
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload.")
-
-        messages = extract_incoming_messages(payload)
-        for msg in messages:
-            background_tasks.add_task(
-                _handle_whatsapp_message,
-                msg,
-                request.app.state.assistant,
-                request.app.state.whatsapp,
-                cfg,
-            )
-
-        # Always acknowledge webhook receipt quickly so Meta does not retry.
-        return JSONResponse({"status": "accepted", "queued": len(messages)}, status_code=200)
-
     return app
-
-
-async def _handle_whatsapp_message(
-    msg: IncomingWhatsAppMessage,
-    assistant: BoliAssistant,
-    wa_client: WhatsAppClient,
-    settings: Settings,
-) -> None:
-    """Process one WhatsApp text or voice note and reply in text + audio."""
-    try:
-        await wa_client.mark_as_read(msg.message_id)
-        send_audio = settings.whatsapp_send_audio_reply
-
-        if msg.msg_type == "audio" and msg.audio_id:
-            audio_bytes, mime_type = await wa_client.download_media(msg.audio_id)
-            ext = "ogg" if "ogg" in mime_type else "mp3"
-            output = await assistant.process_audio(
-                audio_bytes=audio_bytes,
-                filename=f"wa_voice.{ext}",
-                mime_type=mime_type,
-                user_id=msg.from_number,
-                include_audio=send_audio,
-                prefer_ogg=True,
-            )
-        elif msg.text:
-            output = await assistant.process_text(
-                text=msg.text,
-                user_id=msg.from_number,
-                include_audio=send_audio,
-                prefer_ogg=True,
-            )
-        elif msg.msg_type == "unsupported":
-            await wa_client.send_text_message(
-                msg.from_number,
-                "पैलाग! अभी मैं केवल लिखकर भेजे गए संदेश या आवाज़ (वॉयस नोट) समझ सकती हूँ। कृपया बोलकर या लिखकर अपना सवाल पूछें।",
-            )
-            return
-        else:
-            return
-
-        await wa_client.send_text_message(msg.from_number, output.reply.reply_text)
-
-        if send_audio and output.audio:
-            media_id = await wa_client.upload_media(
-                audio_bytes=output.audio.audio_bytes,
-                mime_type=output.audio.mime_type,
-                filename=f"boli_reply.{output.audio.extension}",
-            )
-            await wa_client.send_audio_message(msg.from_number, media_id)
-
-    except Exception as exc:
-        logger.exception("Error processing WhatsApp message %s: %s", msg.message_id, exc)
-        try:
-            await wa_client.send_text_message(
-                msg.from_number,
-                "क्षमा करें, अभी तकनीकी समस्या आ गई है। कृपया थोड़ी देर बाद फिर से संदेश भेजें।",
-            )
-        except Exception:
-            pass
 
 
 app = create_app()
