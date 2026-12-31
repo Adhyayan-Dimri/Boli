@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("color-scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch {}
+  </script>
+  <title>BOLI — उत्तराखंड AI सहायक</title>
+  <link rel="icon" type="image/png" href="/static/boli-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">मुख्य सामग्री पर जाएं</a>
+
+  <div class="app-layout sidebar-collapsed" id="app-layout">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Creative Liquid-Glass Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Navigation and saved chats">
+      <div class="sidebar-top">
+        <a href="/" class="brand-lockup" aria-label="BOLI Home">
+          <img src="/static/boli-logo.png" alt="" class="brand-logo" width="38" height="38">
+          <span class="brand-text">
+            <strong>BOLI</strong>
+            <span class="brand-sub">बोली • उत्तराखंड</span>
+          </span>
+        </a>
+
+        <button type="button" id="sidebar-close-btn" class="icon-btn" aria-label="Collapse sidebar" title="Toggle sidebar">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <rect x="3" y="4" width="18" height="16" rx="3"/>
+            <path d="M9 4v16"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- New Chat + Temporary Chat Toggle -->
+      <div class="sidebar-action-row">
+        <button type="button" id="new-chat-btn" class="new-chat-btn glass-surface">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>New chat</span>
+        </button>
+
+        <button
+          type="button"
+          id="sidebar-temp-btn"
+          class="temp-icon-btn"
+          aria-pressed="false"
+          aria-label="Start temporary chat"
+          title="Temporary chat (not saved)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="8.5" stroke-dasharray="3.2 3.2"/>
+            <path d="M9.5 11.5h.01M14.5 11.5h.01"/>
+            <path d="M9.5 14.5c.8.8 1.6 1 2.5 1s1.7-.2 2.5-1"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Creative Devbhoomi Atlas Card -->
+      <div class="atlas-card-wrap">
+        <button type="button" id="open-atlas-btn" class="atlas-card glass-surface spotlight-card">
+          <svg class="atlas-bg-ridge" viewBox="0 0 220 76" aria-hidden="true" preserveAspectRatio="none">
+            <path d="M0,76 L0,52 L38,28 L74,48 L118,16 L160,44 L194,24 L220,40 L220,76 Z" fill="currentColor" opacity="0.14"/>
+            <path d="M0,76 L0,62 L54,42 L102,58 L148,32 L188,54 L220,44 L220,76 Z" fill="currentColor" opacity="0.09"/>
+          </svg>
+          <span class="atlas-aipan-corner" aria-hidden="true">◆</span>
+          <span class="atlas-card-title">Devbhoomi Atlas</span>
+          <span class="atlas-card-sub">Schemes, Kheti, Dhams &amp; Lok →</span>
+        </button>
+      </div>
+
+      <!-- Conditional Chat History Area -->
+      <div class="sidebar-scroll">
+        <section id="history-logged-in" class="sidebar-section" hidden>
+          <h2 class="sidebar-heading">Your chats</h2>
+          <ul id="session-list" class="session-list" aria-label="Saved conversations"></ul>
+          <p id="no-sessions-hint" class="empty-history-hint" hidden>No saved chats yet. Start a conversation!</p>
+        </section>
+
+        <section id="history-guest" class="sidebar-section">
+          <div class="history-gate-card glass-surface">
+            <p class="gate-title">Save your conversations</p>
+            <p class="gate-desc">Sign in to revisit past chats across Garhwali, Kumaoni &amp; Hindi.</p>
+            <button type="button" id="gate-signin-btn" class="gate-btn">Sign in</button>
+          </div>
+        </section>
+
+        <section id="history-temp-notice" class="sidebar-section" hidden>
+          <div class="history-gate-card temp-notice-card glass-surface">
+            <p class="gate-title">Temporary chat active</p>
+            <p class="gate-desc">History is paused and nothing from this chat is saved.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Clean User & Theme Dock -->
+      <footer class="sidebar-footer">
+        <div id="account-logged-out" class="account-dock">
+          <button type="button" id="open-login-btn" class="signin-pill-btn glass-pill">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <circle cx="12" cy="8" r="4"/>
+              <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+            </svg>
+            <span>Sign in</span>
+          </button>
+        </div>
+
+        <div id="account-logged-in" class="account-dock" hidden>
+          <div class="user-badge">
+            <span id="user-initials" class="user-avatar" aria-hidden="true">U</span>
+            <span id="user-display-name" class="user-name">User</span>
+          </div>
+          <button type="button" id="logout-btn" class="icon-btn" aria-label="Sign out" title="Sign out">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
+        </div>
+
+        <button type="button" id="theme-toggle-btn" class="icon-btn glass-pill theme-icon-btn" aria-label="Switch color theme" title="Toggle Light / Dark mode">
+          <span class="theme-icon theme-icon-dark" aria-hidden="true">🌙</span>
+          <span class="theme-icon theme-icon-light" aria-hidden="true">☀️</span>
+        </button>
+      </footer>
+    </aside>
+
+    <!-- Main Seamless Canvas Workspace -->
+    <div class="workspace">
+      <!-- Unified Ambient Canvas behind BOTH topbar and chat-stage (eliminates horizontal seam) -->
+      <div class="ambient-canvas" aria-hidden="true">
+        <div class="ambient-mesh"></div>
+        <div class="dot-matrix-terrain"></div>
+        <div class="dot-matrix-radar"></div>
+        <div class="cursor-halo" id="cursor-halo"></div>
+        <svg class="himalaya-silhouette" viewBox="0 0 1440 260" preserveAspectRatio="none">
+          <path d="M0,260 L0,195 L130,130 L245,178 L390,82 L525,168 L675,64 L820,154 L965,78 L1115,162 L1265,98 L1385,152 L1440,128 L1440,260 Z" fill="currentColor" opacity="0.045"/>
+          <path d="M0,260 L0,215 L195,155 L340,202 L495,125 L645,194 L795,112 L945,186 L1095,128 L1255,192 L1440,148 L1440,260 Z" fill="currentColor" opacity="0.035"/>
+        </svg>
+      </div>
+
+      <!-- Unified Liquid-Glass Topbar -->
+      <header id="topbar" class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="sidebar-open-btn" class="icon-btn glass-pill" aria-label="Open sidebar" title="Toggle sidebar">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <rect x="3" y="4" width="18" height="16" rx="3"/>
+              <path d="M9 4v16"/>
+            </svg>
+          </button>
+
+          <div class="model-picker glass-pill">
+            <label for="dialect-select" class="visually-hidden">Select preferred dialect or language</label>
+            <select id="dialect-select" name="preferred_dialect" class="dialect-picker">
+              <option value="">BOLI • Auto-Dialect</option>
+              <option value="garhwali">BOLI • गढ़वाली (Garhwali)</option>
+              <option value="kumaoni">BOLI • कुमाऊँनी (Kumaoni)</option>
+              <option value="hindi">BOLI • हिन्दी (Hindi)</option>
+              <option value="english">BOLI • English</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button
+            type="button"
+            id="temp-chat-toggle"
+            class="pill-toggle glass-pill temp-pill"
+            aria-pressed="false"
+            title="Toggle Temporary Chat"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <circle cx="12" cy="12" r="8.5" stroke-dasharray="3.2 3.2"/>
+            </svg>
+            <span id="temp-chat-label">Temporary</span>
+          </button>
+
+          <button
+            type="button"
+            id="voice-reply-toggle"
+            class="pill-toggle glass-pill"
+            aria-pressed="true"
+            title="Toggle spoken audio replies"
+          >
+            <span aria-hidden="true">🔊</span>
+            <span id="voice-reply-label">Voice</span>
+          </button>
+
+          <button type="button" id="mobile-new-chat" class="icon-btn glass-pill mobile-only" aria-label="Start new chat" title="New chat">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content" class="chat-stage" tabindex="-1">
+        <h1 class="visually-hidden">BOLI – Garhwali, Kumaoni and Hindi AI Assistant for Uttarakhand</h1>
+
+        <div id="temp-banner" class="temp-banner glass-pill" hidden>
+          <span>Temporary Chat — Not saved to history</span>
+        </div>
+
+        <div id="thread-scroll" class="thread-scroll">
+          <!-- Hero Welcome Stage -->
+          <section id="hero-stage" class="hero-stage" aria-label="Welcome to BOLI">
+            <div class="hero-logo-wrap">
+              <img src="/static/boli-logo.png" alt="" class="hero-logo" width="64" height="64">
+            </div>
+
+            <div class="aipan-emblem" aria-hidden="true">
+              <span class="aipan-diamond"></span>
+              <span class="aipan-dot"></span>
+              <span class="aipan-diamond"></span>
+            </div>
+
+            <h2 class="hero-title" id="hero-title">
+              पैलाग! Ask <span class="gradient-word">BOLI</span> anything about Uttarakhand
+            </h2>
+            <p class="hero-subtitle">
+              Speak or type naturally in <strong>Garhwali</strong>, <strong>Kumaoni</strong>, or <strong>Hindi</strong> — schemes, pahadi farming, Char Dham, culture &amp; helplines.
+            </p>
+
+            <div class="starter-grid" id="starter-grid">
+              <button type="button" class="starter-card glass-surface spotlight-card" data-prompt="पैलाग भुला, नंदा गौरा योजना कख और कनी मिलदी छ?">
+                <span class="starter-tag">गढ़वाली • Schemes</span>
+                <span class="starter-text">पैलाग भुला, नंदा गौरा योजना कख और कनी मिलदी छ?</span>
+              </button>
+
+              <button type="button" class="starter-card glass-surface spotlight-card" data-prompt="पैलाग दाज्यू, घस्यारी कल्याण योजना में कतु मदद मिलै छ?">
+                <span class="starter-tag">कुमाऊँनी • Rural Help</span>
+                <span class="starter-text">पैलाग दाज्यू, घस्यारी कल्याण योजना में कतु मदद मिलै छ?</span>
+              </button>
+
+              <button type="button" class="starter-card glass-surface spotlight-card" data-prompt="पहाड़ों में मडुआ और झंगोरा की खेती व MSP के बारे में बताइए।">
+                <span class="starter-tag">Agriculture • Pahadi</span>
+                <span class="starter-text">मडुआ, झंगोरा और बागवानी सब्सिडी की जानकारी दो</span>
+              </button>
+
+              <button type="button" class="starter-card glass-surface spotlight-card" data-prompt="चार धाम यात्रा का रजिस्ट्रेशन और हरेला-फूलदेई की खास बात बताइए।">
+                <span class="starter-tag">Travel &amp; Heritage</span>
+                <span class="starter-text">चार धाम यात्रा रजिस्ट्रेशन व उत्तराखंड के लोक पर्व</span>
+              </button>
+            </div>
+          </section>
+
+          <div id="chat-log" class="chat-log" aria-live="polite" aria-label="Conversation messages" hidden></div>
+        </div>
+
+        <!-- Liquid 3D Glass Floating Pill Composer -->
+        <div class="composer-dock">
+          <div id="live-status" class="live-status" role="status" aria-live="polite"></div>
+
+          <form id="chat-form" class="composer-pill glass-surface" novalidate>
+            <div class="composer-input-wrap">
+              <label for="message-input" class="visually-hidden">Message BOLI in Garhwali, Kumaoni, or Hindi</label>
+              <textarea
+                id="message-input"
+                name="message"
+                rows="1"
+                placeholder="Ask BOLI in गढ़वाली, कुमाऊँनी, Hindi or English..."
+                enterkeyhint="send"
+              ></textarea>
+            </div>
+
+            <div class="composer-toolbar">
+              <div class="toolbar-left">
+                <label for="audio-upload" class="tool-btn glass-pill" title="Upload an audio note">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                  </svg>
+                  <span>Audio</span>
+                  <input id="audio-upload" type="file" accept="audio/*" class="visually-hidden">
+                </label>
+              </div>
+
+              <div class="toolbar-right">
+                <button
+                  type="button"
+                  id="record-btn"
+                  class="mic-btn"
+                  aria-pressed="false"
+                  aria-label="Record voice message"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="9" y="2" width="6" height="12" rx="3"/>
+                    <path d="M5 10a7 7 0 0 0 14 0"/>
+                    <path d="M12 17v5M8 22h8"/>
+                  </svg>
+                  <span id="record-label" class="record-label">Speak</span>
+                </button>
+
+                <button
+                  type="submit"
+                  id="send-btn"
+                  class="send-btn"
+                  aria-label="Send message"
+                  disabled
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 19V5M5 12l7-7 7 7"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <p class="composer-footnote">
+            BOLI understands Garhwali, Kumaoni &amp; Hindi • Uttarakhand Community AI
+          </p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Devbhoomi Atlas Discovery Modal -->
+  <dialog id="atlas-dialog" class="boli-dialog atlas-dialog glass-dialog" aria-labelledby="atlas-title" closedby="any">
+    <div class="dialog-header">
+      <div>
+        <span class="dialog-eyebrow">UTTARAKHAND DISCOVERY</span>
+        <h1 id="atlas-title" class="dialog-title">Devbhoomi Atlas</h1>
+      </div>
+      <button type="button" id="close-atlas-btn" class="icon-btn glass-pill" aria-label="Close Devbhoomi Atlas">✕</button>
+    </div>
+    <p class="dialog-lead">Pick any card to start a guided voice &amp; text conversation in your dialect.</p>
+
+    <div class="bento-grid" id="atlas-bento-grid">
+      <button type="button" class="bento-card bento-wide glass-surface spotlight-card" data-prompt="उत्तराखंड की प्रमुख सरकारी योजनाएं जैसे नंदा गौरा, घस्यारी, होमस्टे और अटल आयुष्मान संक्षेप में बताइए।">
+        <span class="bento-kicker">🏛️ Welfare &amp; Livelihood</span>
+        <strong class="bento-title">Government Schemes</strong>
+        <span class="bento-desc">Nanda Gaura, Ghasyari Kalyan, MSY Loans, Homestay Subsidy &amp; Atal Ayushman ₹5L cover.</span>
+      </button>
+
+      <button type="button" class="bento-card glass-surface spotlight-card" data-prompt="पहाड़ों में मडुआ, झंगोरा, कीवी और पॉलीहाउस खेती पर क्या सरकारी मदद मिलती है?">
+        <span class="bento-kicker">🌾 Pahadi Kheti</span>
+        <strong class="bento-title">Millets &amp; Horticulture</strong>
+        <span class="bento-desc">Mandua/Jhangora MSP, apple/kiwi mission, polyhouse subsidies &amp; Naula water conservation.</span>
+      </button>
+
+      <button type="button" class="bento-card glass-surface spotlight-card" data-prompt="चार धाम यात्रा पंजीकरण, सही समय और हेलीकॉप्टर बुकिंग की आधिकारिक जानकारी दें।">
+        <span class="bento-kicker">🏔️ Pilgrimage &amp; Peaks</span>
+        <strong class="bento-title">Char Dham &amp; Travel</strong>
+        <span class="bento-desc">Official Yatra registration, Kedarnath/Badrinath season tips, Auli, Chopta &amp; Kainchi Dham.</span>
+      </button>
+
+      <button type="button" class="bento-card glass-surface spotlight-card" data-prompt="उत्तराखंड के लोक पर्व हरेला, फूलदेई, इगास बग्वाल और ऐपण कला के बारे में बताइए।">
+        <span class="bento-kicker">🎨 Folk Heritage</span>
+        <strong class="bento-title">Culture &amp; Aipan</strong>
+        <span class="bento-desc">Harela, Phool Dei, Igas Bagwal, Ghughutiya, Jagar, Pandav Nritya &amp; GI-tagged Aipan art.</span>
+      </button>
+
+      <button type="button" class="bento-card glass-surface spotlight-card" data-prompt="उत्तराखंड के सभी आपातकालीन, आपदा, स्वास्थ्य और किसान हेल्पलाइन नंबर बताइए।">
+        <span class="bento-kicker">🚨 Citizen Support</span>
+        <strong class="bento-title">Helplines (112 / 108)</strong>
+        <span class="bento-desc">Police, ambulance, CM Helpline 1905, disaster 1070/1077 &amp; Kisan Call Center.</span>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- Liquid-Glass Sign-In Modal -->
+  <dialog id="login-dialog" class="boli-dialog login-dialog glass-dialog" aria-labelledby="login-title" closedby="any">
+    <button type="button" id="close-login-btn" class="icon-btn glass-pill login-close-btn" aria-label="Close sign in dialog">✕</button>
+
+    <div class="login-hero">
+      <img src="/static/boli-logo.png" alt="" class="login-logo" width="60" height="60">
+      <span class="dialog-eyebrow">UTTARAKHAND VOICE AI</span>
+      <h1 id="login-title" class="dialog-title">Welcome back to BOLI</h1>
+      <p class="login-subtitle">Sign in to sync and revisit your saved Garhwali, Kumaoni &amp; Hindi conversations.</p>
+    </div>
+
+    <form id="login-form" class="login-form" novalidate>
+      <div class="form-field">
+        <label for="login-identifier">Username, Phone or Email</label>
+        <input
+          id="login-identifier"
+          name="identifier"
+          type="text"
+          autocomplete="username"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="e.g. adhyayan or ramesh@uk"
+          required
+          autofocus
+        >
+      </div>
+
+      <div class="form-field">
+        <label for="login-name">Display Name <span class="field-opt">(optional)</span></label>
+        <input
+          id="login-name"
+          name="display_name"
+          type="text"
+          autocomplete="name"
+          placeholder="How BOLI should greet you"
+        >
+      </div>
+
+      <p id="login-error" class="form-error" role="alert" hidden></p>
+
+      <button type="submit" class="login-submit-btn">Continue to BOLI</button>
+      <button type="button" id="login-temp-btn" class="login-alt-btn">Or continue with Temporary Chat</button>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
