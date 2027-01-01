@@ -7,10 +7,23 @@ cd "$SCRIPT_DIR"
 
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
+PUBLIC_TUNNEL="${PUBLIC_TUNNEL:-false}"
+for arg in "$@"; do
+  case "$arg" in
+    --public|--tunnel)
+      PUBLIC_TUNNEL="true"
+      ;;
+  esac
+done
+
 OPENER_PID=""
 SERVER_PID=""
+TUNNEL_PID=""
 
 cleanup() {
+  if [ -n "$TUNNEL_PID" ]; then
+    kill "$TUNNEL_PID" >/dev/null 2>&1 || true
+  fi
   if [ -n "$OPENER_PID" ]; then
     kill "$OPENER_PID" >/dev/null 2>&1 || true
   fi
@@ -102,12 +115,21 @@ APP_URL="http://127.0.0.1:${PORT}"
 
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   echo "[INFO] Docker is running. Starting BOLI via Docker Compose..."
-  echo "[INFO] BOLI URL: $APP_URL (browser will open automatically once ready)"
-  echo "[INFO] Press Ctrl+C to stop."
-  echo
+  echo "[INFO] Local URL: $APP_URL (browser will open automatically once ready)"
   open_browser_when_ready "$APP_URL" "python3" &
   OPENER_PID=$!
-  docker compose up --build &
+
+  if [ "$PUBLIC_TUNNEL" = "true" ]; then
+    echo "[INFO] Public Cloudflare Tunnel enabled (*.trycloudflare.com URL will print below)."
+    echo "[INFO] Press Ctrl+C to stop."
+    echo
+    docker compose --profile tunnel up --build &
+  else
+    echo "[INFO] Tip: run './start.sh --public' to expose a free Cloudflare Tunnel URL."
+    echo "[INFO] Press Ctrl+C to stop."
+    echo
+    docker compose up --build &
+  fi
   SERVER_PID=$!
   wait "$SERVER_PID"
   exit 0
@@ -141,11 +163,21 @@ if ! .venv/bin/python -c "import uvicorn" >/dev/null 2>&1; then
 fi
 
 echo "[INFO] Starting BOLI server at $APP_URL (browser will open automatically once ready)"
+if [ "$PUBLIC_TUNNEL" = "true" ]; then
+  if command -v cloudflared >/dev/null 2>&1; then
+    echo "[INFO] Starting free Cloudflare Quick Tunnel..."
+    cloudflared tunnel --no-autoupdate --url "$APP_URL" &
+    TUNNEL_PID=$!
+  else
+    echo "[WARN] 'cloudflared' CLI not found. Install it free with: brew install cloudflared"
+    echo "[WARN] Continuing locally without public tunnel..."
+  fi
+fi
 echo "[INFO] Press Ctrl+C to stop."
 echo
 
 open_browser_when_ready "$APP_URL" ".venv/bin/python" &
 OPENER_PID=$!
-.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port "$PORT" &
+.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --proxy-headers --forwarded-allow-ips="*" &
 SERVER_PID=$!
 wait "$SERVER_PID"

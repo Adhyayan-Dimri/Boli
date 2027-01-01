@@ -73,6 +73,31 @@ uv pip install -e ".[dev]"
 
 ---
 
+## Free Public Hosting via Cloudflare Tunnel
+
+Share BOLI publicly over HTTPS at **$0/month** with zero code changes:
+
+### Instant Public URL (No Cloudflare Account Needed)
+With Docker:
+```bash
+docker compose --profile tunnel up --build
+```
+Or via `./start.sh` (install `cloudflared` once via `brew install cloudflared` if running without Docker):
+```bash
+./start.sh --public
+```
+Copy the `https://....trycloudflare.com` URL printed in your terminal and share it with anyone.
+
+### Permanent Custom Domain (Free Cloudflare Zero Trust)
+1. In **Cloudflare Zero Trust → Networks → Tunnels**, create a tunnel and copy its token.
+2. Add a Public Hostname pointing `https://boli.yourdomain.com` to `http://boli:8000`.
+3. Put `CLOUDFLARE_TUNNEL_TOKEN=<your-token>` in `.env` and run:
+   ```bash
+   docker compose --profile named-tunnel up --build
+   ```
+
+---
+
 ## Project Structure
 
 ```text

@@ -24,6 +24,32 @@ services:
       retries: 3
       start_period: 10s
 
+  # Free instant public HTTPS URL (*.trycloudflare.com, no Cloudflare account needed)
+  # Start with: docker compose --profile tunnel up --build
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: boli-cloudflared
+    profiles: ["tunnel"]
+    depends_on:
+      boli:
+        condition: service_healthy
+    command: tunnel --no-autoupdate --url http://boli:8000
+    restart: unless-stopped
+
+  # Permanent custom domain via free Cloudflare Zero Trust Tunnel
+  # Set CLOUDFLARE_TUNNEL_TOKEN in .env, then run: docker compose --profile named-tunnel up --build
+  named-tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: boli-cloudflared-named
+    profiles: ["named-tunnel"]
+    depends_on:
+      boli:
+        condition: service_healthy
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
+    command: tunnel --no-autoupdate run
+    restart: unless-stopped
+
   # Optional 100% unlimited local LLM (no API quota limits).
   # Start with: docker compose --profile local-ai up --build
   # Then pull a model once: docker exec -it boli-ollama ollama pull llama3.2
