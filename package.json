@@ -1,0 +1,16 @@
+{
+  "name": "boli-uttarakhand-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cloudflare Workers + D1 serverless deployment for BOLI (Uttarakhand AI Assistant)",
+  "scripts": {
+    "types": "wrangler types",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "wrangler": "^4.0.0"
+  }
+}

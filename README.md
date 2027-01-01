@@ -73,7 +73,32 @@ uv pip install -e ".[dev]"
 
 ---
 
-## Free Public Hosting via Cloudflare Tunnel
+## Deploy 24/7 for Free on Cloudflare Workers + D1 (Recommended)
+
+Run BOLI globally on Cloudflare's edge (**$0/month, no credit card required, never sleeps, 100k requests/day free**):
+
+```bash
+# 1. Install Node dependencies & log into Cloudflare
+npm install
+npx wrangler login
+
+# 2. Create your free D1 serverless SQLite database (copy the returned database_id into wrangler.jsonc)
+npx wrangler d1 create boli-db
+
+# 3. Apply the database schema remotely
+npx wrangler d1 migrations apply boli-db --remote
+
+# 4. Add your free Groq API key as an encrypted Cloudflare secret
+npx wrangler secret put GROQ_API_KEY
+
+# 5. Deploy live!
+npx wrangler deploy
+```
+Cloudflare will print your live `https://boli-uttarakhand.<your-subdomain>.workers.dev` URL that anyone can open 24/7—even when your computer is turned off.
+
+---
+
+## Free Public Hosting via Cloudflare Tunnel (Self-Hosted)
 
 Share BOLI publicly over HTTPS at **$0/month** with zero code changes:
 
@@ -116,10 +141,16 @@ Boli/
 │   │   └── tts.py              # Text-to-Speech synthesis
 │   └── static/                 # Frontend UI (index.html, styles.css, app.js, boli-logo.png)
 ├── data/knowledge_base.json    # Curated Uttarakhand knowledge base
+├── worker/
+│   ├── migrations/0001_init.sql # Cloudflare D1 schema
+│   └── src/                    # Cloudflare Workers TypeScript edge API
 ├── tests/                      # Automated pytest suite
 ├── Dockerfile
 ├── docker-compose.yml
-└── start.sh
+├── package.json
+├── start.sh
+├── tsconfig.json
+└── wrangler.jsonc              # Cloudflare Workers + Static Assets + D1 config
 ```
 
 ---

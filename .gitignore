@@ -2,8 +2,15 @@
 .env
 .env.local
 .env.*.local
+.dev.vars
+.dev.vars.*
 *.pem
 *.key
+
+# Node / Cloudflare Wrangler
+node_modules/
+.wrangler/
+worker-configuration.d.ts
 
 # Python & Virtual Environments
 __pycache__/
